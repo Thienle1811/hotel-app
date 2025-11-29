@@ -5,9 +5,7 @@ import axios from 'axios';
 // ==========================================
 // ⚠️ CẤU HÌNH ĐỊA CHỈ SERVER (ONLINE)
 // ==========================================
-// Thay bằng tên miền PythonAnywhere của bạn
 const DOMAIN = 'https://qly74031.pythonanywhere.com'; 
-
 const API_BASE_URL = `${DOMAIN}/api`;
 
 // ==========================================
@@ -36,8 +34,22 @@ const LoginScreen = ({ onLoginSuccess }) => {
       <Text style={styles.logo}>HOTEL PMS</Text>
       <Text style={styles.subtitle}>Quản lý khách sạn chuyên nghiệp</Text>
       <View style={styles.inputGroup}>
-        <TextInput style={styles.input} placeholder="Tên đăng nhập" value={username} onChangeText={setUsername} autoCapitalize="none" />
-        <TextInput style={styles.input} placeholder="Mật khẩu" value={password} onChangeText={setPassword} secureTextEntry />
+        <TextInput 
+            style={styles.input} 
+            placeholder="Tên đăng nhập" 
+            placeholderTextColor="#999"
+            value={username} 
+            onChangeText={setUsername} 
+            autoCapitalize="none" 
+        />
+        <TextInput 
+            style={styles.input} 
+            placeholder="Mật khẩu" 
+            placeholderTextColor="#999"
+            value={password} 
+            onChangeText={setPassword} 
+            secureTextEntry 
+        />
       </View>
       <TouchableOpacity style={styles.loginButton} onPress={handleLogin} disabled={loading}>
         {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.loginButtonText}>ĐĂNG NHẬP</Text>}
@@ -48,7 +60,7 @@ const LoginScreen = ({ onLoginSuccess }) => {
 };
 
 // ==========================================
-// 2. MÀN HÌNH DASHBOARD & CHỨC NĂNG CHÍNH
+// 2. MÀN HÌNH DASHBOARD
 // ==========================================
 const DashboardScreen = ({ token, onLogout }) => {
   const [rooms, setRooms] = useState([]);
@@ -56,29 +68,26 @@ const DashboardScreen = ({ token, onLogout }) => {
   const [requests, setRequests] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   
-  // Quản lý thông báo
   const [unreadCount, setUnreadCount] = useState(0);
   const lastRequestCount = useRef(0);
 
-  // Modals
   const [selectedRoom, setSelectedRoom] = useState(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [serviceModalVisible, setServiceModalVisible] = useState(false);
   const [requestModalVisible, setRequestModalVisible] = useState(false);
   const [checkoutModalVisible, setCheckoutModalVisible] = useState(false);
-  const [walkInModalVisible, setWalkInModalVisible] = useState(false); // Modal Check-in Khách lẻ
+  const [walkInModalVisible, setWalkInModalVisible] = useState(false);
 
-  // Service Data
   const [selectedService, setSelectedService] = useState(null);
   const [quantity, setQuantity] = useState('1');
   
-  // Walk-in Data
+  // Walk-in Data (Thêm địa chỉ)
   const [guestName, setGuestName] = useState('');
   const [guestID, setGuestID] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
   const [guestDob, setGuestDob] = useState('');
+  const [guestAddress, setGuestAddress] = useState(''); // <--- THÊM STATE ĐỊA CHỈ
 
-  // Processing States
   const [submitting, setSubmitting] = useState(false);
   const [billData, setBillData] = useState(null);
   const [processing, setProcessing] = useState(false);
@@ -103,16 +112,11 @@ const DashboardScreen = ({ token, onLogout }) => {
       const res = await axios.get(`${API_BASE_URL}/guest-requests/`, { headers: { Authorization: `Token ${token}` } });
       const activeRequests = res.data.filter(r => r.status !== 'Completed');
       setRequests(activeRequests);
-
       const newRequestsCount = activeRequests.filter(r => r.status === 'New').length;
       setUnreadCount(newRequestsCount);
-
       if (newRequestsCount > lastRequestCount.current) {
         Vibration.vibrate(500);
-        Alert.alert("🛎️ CÓ YÊU CẦU MỚI!", `Bạn có ${newRequestsCount} yêu cầu chưa xử lý.`, [
-            { text: "Xem ngay", onPress: () => setRequestModalVisible(true) },
-            { text: "Để sau", style: "cancel" }
-        ]);
+        Alert.alert("🛎️ CÓ YÊU CẦU MỚI!", `Bạn có ${newRequestsCount} yêu cầu chưa xử lý.`);
       }
       lastRequestCount.current = newRequestsCount;
     } catch (error) { console.error(error); }
@@ -130,7 +134,6 @@ const DashboardScreen = ({ token, onLogout }) => {
     setRefreshing(false);
   };
 
-  // --- ACTION: CHECK-IN ĐÃ ĐẶT TRƯỚC ---
   const handleCheckin = async () => {
     setProcessing(true);
     try {
@@ -141,29 +144,18 @@ const DashboardScreen = ({ token, onLogout }) => {
     finally { setProcessing(false); }
   };
 
-  // --- ACTION: CHECK-IN KHÁCH VÃNG LAI (ĐÃ CẬP NHẬT LOGIC NGÀY SINH) ---
+  // --- ACTION: CHECK-IN KHÁCH VÃNG LAI (CẬP NHẬT) ---
   const handleWalkInSubmit = async () => {
       if (!guestName || !guestID) return Alert.alert("Thiếu thông tin", "Vui lòng nhập Tên và Số CMND/CCCD.");
       
       let dobToSend = null;
-
       if (guestDob) {
-          // 1. Regex mới: Chấp nhận cả dấu gạch chéo (/) và gạch ngang (-)
-          // Ví dụ hợp lệ: 18/11/1992 hoặc 18-11-1992
           const dateRegex = /^(\d{2})[/-](\d{2})[/-](\d{4})$/;
-
           if (!dateRegex.test(guestDob)) {
               return Alert.alert("Lỗi ngày sinh", "Vui lòng nhập đúng định dạng: dd/mm/yyyy hoặc dd-mm-yyyy");
           }
-          
-          // 2. Cắt chuỗi thông minh: Tự động tách dựa trên dấu phân cách
           const parts = guestDob.split(/[/-]/); 
-          const day = parts[0];
-          const month = parts[1];
-          const year = parts[2];
-
-          // 3. Ghép lại thành chuẩn yyyy-mm-dd để gửi cho Server
-          dobToSend = `${year}-${month}-${day}`;
+          dobToSend = `${parts[2]}-${parts[1]}-${parts[0]}`;
       }
 
       setProcessing(true);
@@ -172,23 +164,24 @@ const DashboardScreen = ({ token, onLogout }) => {
               full_name: guestName,
               id_number: guestID,
               phone: guestPhone,
-              dob: dobToSend // Gửi ngày đã chuẩn hóa
+              dob: dobToSend,
+              address: guestAddress // <--- GỬI ĐỊA CHỈ LÊN SERVER
           }, { headers: { Authorization: `Token ${token}` } });
 
           Alert.alert("Thành công", `Đã nhận khách cho phòng ${selectedRoom.room_number}.`);
           setWalkInModalVisible(false);
           setModalVisible(false);
-          setGuestName(''); setGuestID(''); setGuestPhone(''); setGuestDob(''); 
+          // Reset form
+          setGuestName(''); setGuestID(''); setGuestPhone(''); setGuestDob(''); setGuestAddress('');
           fetchRooms();
       } catch (error) {
           console.error(error);
-          Alert.alert("Lỗi", "Không thể tạo Check-in. Có thể CMND đã tồn tại hoặc lỗi mạng.");
+          Alert.alert("Lỗi", "Không thể tạo Check-in. CMND có thể đã tồn tại hoặc lỗi mạng.");
       } finally {
           setProcessing(false);
       }
   };
 
-  // --- ACTION: THÊM DỊCH VỤ ---
   const handleAddServiceSubmit = async () => {
     if (!selectedService || !quantity) return Alert.alert("Thiếu thông tin", "Chọn dịch vụ và số lượng.");
     setSubmitting(true);
@@ -204,7 +197,6 @@ const DashboardScreen = ({ token, onLogout }) => {
     finally { setSubmitting(false); }
   };
 
-  // --- ACTION: CHECK-OUT ---
   const handlePreviewCheckout = async () => {
     setProcessing(true);
     try {
@@ -235,7 +227,6 @@ const DashboardScreen = ({ token, onLogout }) => {
     switch (status) { case 'Vacant': return '#28a745'; case 'Occupied': return '#dc3545'; case 'Booked': return '#ffc107'; default: return '#6c757d'; }
   };
 
-  // --- RENDER ---
   const renderRoomItem = ({ item }) => (
     <TouchableOpacity style={[styles.roomCard, { borderLeftColor: getStatusColor(item.status) }]} onPress={() => { setSelectedRoom(item); setModalVisible(true); }}>
       <View style={styles.roomHeader}>
@@ -262,7 +253,6 @@ const DashboardScreen = ({ token, onLogout }) => {
       </View>
       <FlatList data={rooms} renderItem={renderRoomItem} keyExtractor={item => item.room_id.toString()} contentContainerStyle={styles.listContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />} numColumns={2} />
 
-      {/* MODAL 1: CHI TIẾT PHÒNG */}
       <Modal animationType="slide" transparent={true} visible={modalVisible} onRequestClose={() => setModalVisible(false)}>
         <View style={styles.centeredView}>
           <View style={styles.modalView}>
@@ -293,25 +283,51 @@ const DashboardScreen = ({ token, onLogout }) => {
         </View>
       </Modal>
 
-      {/* MODAL 5: CHECK-IN KHÁCH LẺ (MỚI) */}
+      {/* MODAL 5: CHECK-IN KHÁCH LẺ (ĐÃ CẬP NHẬT GIAO DIỆN) */}
       <Modal animationType="fade" transparent={true} visible={walkInModalVisible} onRequestClose={() => setWalkInModalVisible(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.centeredView}>
             <View style={styles.modalView}>
                 <Text style={styles.modalTitle}>Nhận khách {selectedRoom?.room_number}</Text>
                 <View style={{width: '100%', marginBottom: 15}}>
-                    <TextInput style={styles.inputField} placeholder="Họ và Tên (Bắt buộc)" value={guestName} onChangeText={setGuestName} />
-                    <TextInput style={styles.inputField} placeholder="Số CMND/CCCD (Bắt buộc)" value={guestID} onChangeText={setGuestID} />
-                    
-                    {/* 👇 Đã cập nhật placeholder hiển thị cả 2 định dạng */}
+                    <TextInput 
+                        style={styles.inputField} 
+                        placeholder="Họ và Tên (Bắt buộc)" 
+                        placeholderTextColor="#888"
+                        value={guestName} 
+                        onChangeText={setGuestName} 
+                    />
+                    <TextInput 
+                        style={styles.inputField} 
+                        placeholder="Số CMND/CCCD (Bắt buộc)" 
+                        placeholderTextColor="#888"
+                        value={guestID} 
+                        onChangeText={setGuestID} 
+                    />
                     <TextInput 
                         style={styles.inputField} 
                         placeholder="Ngày sinh (dd/mm/yyyy hoặc dd-mm-yyyy)" 
+                        placeholderTextColor="#888"
                         value={guestDob} 
                         onChangeText={setGuestDob} 
                         keyboardType="numeric"
                     />
-
-                    <TextInput style={styles.inputField} placeholder="Số điện thoại" value={guestPhone} onChangeText={setGuestPhone} keyboardType="phone-pad" />
+                    <TextInput 
+                        style={styles.inputField} 
+                        placeholder="Số điện thoại" 
+                        placeholderTextColor="#888"
+                        value={guestPhone} 
+                        onChangeText={setGuestPhone} 
+                        keyboardType="phone-pad" 
+                    />
+                    {/* 👇 THÊM Ô ĐỊA CHỈ */}
+                    <TextInput 
+                        style={[styles.inputField, {height: 60}]} 
+                        placeholder="Địa chỉ (Quê quán, Thường trú...)" 
+                        placeholderTextColor="#888"
+                        value={guestAddress} 
+                        onChangeText={setGuestAddress}
+                        multiline={true}
+                    />
                 </View>
                 <TouchableOpacity style={[styles.fullBtn, {backgroundColor: '#007bff'}]} onPress={handleWalkInSubmit} disabled={processing}>
                     {processing ? <ActivityIndicator color="#fff"/> : <Text style={styles.btnText}>XÁC NHẬN CHECK-IN</Text>}
@@ -321,7 +337,6 @@ const DashboardScreen = ({ token, onLogout }) => {
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* CÁC MODAL CŨ GIỮ NGUYÊN */}
       <Modal animationType="fade" transparent={true} visible={serviceModalVisible} onRequestClose={() => setServiceModalVisible(false)}>
         <KeyboardAvoidingView behavior="padding" style={styles.centeredView}><View style={[styles.modalView, {height:'70%'}]}><Text style={styles.modalTitle}>Chọn Dịch Vụ</Text><FlatList data={services} keyExtractor={item=>item.id.toString()} style={{width:'100%', marginBottom:15}} renderItem={({item})=><TouchableOpacity style={[styles.serviceItem, selectedService?.id===item.id && styles.serviceItemActive]} onPress={()=>setSelectedService(item)}><Text style={{fontWeight:'bold'}}>{item.item_name}</Text><Text>{parseInt(item.price).toLocaleString()} đ</Text></TouchableOpacity>}/><View style={styles.qtyContainer}><Text style={{fontWeight:'bold', marginRight:10}}>Số lượng:</Text><TextInput style={styles.qtyInput} keyboardType="numeric" value={quantity} onChangeText={setQuantity}/></View><TouchableOpacity style={[styles.fullBtn, {backgroundColor:'#007bff'}]} onPress={handleAddServiceSubmit} disabled={submitting}>{submitting?<ActivityIndicator color="#fff"/>:<Text style={styles.btnText}>XÁC NHẬN</Text>}</TouchableOpacity><TouchableOpacity style={styles.closeBtn} onPress={()=>setServiceModalVisible(false)}><Text>Hủy bỏ</Text></TouchableOpacity></View></KeyboardAvoidingView>
       </Modal>
@@ -332,7 +347,6 @@ const DashboardScreen = ({ token, onLogout }) => {
   );
 };
 
-// 3. APP MAIN
 export default function App() { const [userToken, setUserToken] = useState(null); return <View style={{ flex: 1 }}>{userToken ? <DashboardScreen token={userToken} onLogout={() => setUserToken(null)} /> : <LoginScreen onLoginSuccess={setUserToken} />}</View>; }
 
 const styles = StyleSheet.create({
@@ -352,7 +366,7 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', right: -5, top: -5, backgroundColor: 'red', borderRadius: 10, width: 20, height: 20, justifyContent: 'center', alignItems: 'center' },
   badgeText: { color: 'white', fontSize: 10, fontWeight: 'bold' },
   listContent: { padding: 10 },
-  roomCard: { flex: 1, backgroundColor: 'white', margin: 5, padding: 15, borderRadius: 8, borderLeftWidth: 5, elevation: 2, minHeight: 120 },
+  roomCard: { flex: '47%', backgroundColor: 'white', margin: 5, padding: 15, borderRadius: 8, borderLeftWidth: 5, elevation: 2, minHeight: 120 },
   roomHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 },
   roomNumber: { fontSize: 18, fontWeight: 'bold' },
   statusBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
@@ -385,6 +399,7 @@ const styles = StyleSheet.create({
   billRow: { fontSize: 16, color: '#333', marginBottom: 5 },
   billValue: { fontSize: 18, fontWeight: 'bold', textAlign: 'right', marginBottom: 5 },
   divider: { height: 1, backgroundColor: '#ddd', marginVertical: 10 },
-  // Style mới cho input khách lẻ
-  inputField: { width: '100%', padding: 12, borderWidth: 1, borderColor: '#ccc', borderRadius: 8, marginBottom: 12, backgroundColor: '#f9f9f9' }
+  
+  // 👇 Đã cập nhật inputField để hiển thị rõ ràng
+  inputField: { width: '100%', padding: 12, borderWidth: 1, borderColor: '#ccc', borderRadius: 8, marginBottom: 12, backgroundColor: '#f9f9f9', color: '#333' }
 });

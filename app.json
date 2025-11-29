@@ -2,7 +2,7 @@
   "expo": {
     "name": "HotelPMS App",
     "slug": "hotelpms-app",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "main": "index.js",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
